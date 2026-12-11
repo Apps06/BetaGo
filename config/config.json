@@ -1,0 +1,30 @@
+{
+  "game": {
+    "board_size": 5,
+    "komi": 2.5,
+    "max_moves": 100,
+    "allow_suicide": false
+  },
+
+  "algorithm": {
+    "active": "mcts_uct"
+  },
+
+  "mcts": {
+    "iterations": 10000,
+    "rollout_limit": 100,
+    "exploration_constant": 1.414,
+    "random_seed": 42
+  },
+
+  "rave": {
+    "enabled": true,
+    "equivalence_parameter": 300,
+    "initial_amaf_visits": 0
+  },
+
+  "alpha_beta": {
+    "max_depth": 5,
+    "evaluation_mode": "territory"
+  }
+}
