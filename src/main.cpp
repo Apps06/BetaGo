@@ -1,5 +1,7 @@
+#include "alpha_beta.h"
 #include "config.h"
 #include "game.h"
+#include "mcts_rave.h"
 #include "mcts_uct.h"
 #include <exception>
 #include <iostream>
@@ -47,13 +49,16 @@ int main(int argc, char *argv[])
         MCTS_UCT black_agent(cfg.mcts);
         MCTS_UCT white_agent(cfg.mcts); // Swap with MCTS, MCTS_RAVE, or AlphaBeta later
 
-        while (!game.is_terminal())
-        {
-            MoveResult res = (game.current_player() == 1)
-                                 ? black_agent.select_move(game)
-                                 : white_agent.select_move(game);
-            game.step(res.move);
-        }
+        MoveResult res;
+        if (cfg.active_algorithm == "mcts_rave")
+            res = MCTS_RAVE(cfg.mcts, cfg.rave).select_move(game);
+        else if (cfg.active_algorithm == "mcts_uct")
+            res = MCTS_UCT(cfg.mcts).select_move(game);
+        else if (cfg.active_algorithm == "alpha_beta")
+            res = AlphaBeta(cfg.alpha_beta).select_move(game);
+        else
+            throw std::runtime_error("Unknown algorithm: " + cfg.active_algorithm);
+        game.step(res.move);
 
         game.board().print();
         std::cout << "Winner: " << game.winner() << " (1=Black, -1=White, 0=Draw)\n";

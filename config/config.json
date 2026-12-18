@@ -7,7 +7,7 @@
   },
 
   "algorithm": {
-    "active": "mcts_uct"
+    "active": "mcts_rave"
   },
 
   "mcts": {
