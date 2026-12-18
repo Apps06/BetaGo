@@ -35,4 +35,5 @@ private:
     int current_player_ = 1;
     int consecutive_passes_ = 0;
     int move_count_ = 0;
+    int ko_point_ = -1; // Point that may not be played this turn (-1 = none)
 };

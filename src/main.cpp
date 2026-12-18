@@ -1,5 +1,7 @@
+#include "alpha_beta.h"
 #include "config.h"
 #include "game.h"
+#include "mcts_rave.h"
 #include "mcts_uct.h"
 #include <exception>
 #include <iostream>
@@ -28,12 +30,19 @@ int main(int argc, char *argv[])
         Config cfg = Config::load_from_file(resolve_config_path(argc, argv));
 
         Game game(cfg.game);
-        MCTS_UCT uct(cfg.mcts);
 
         std::cout << "Running " << cfg.active_algorithm << " on "
                   << cfg.game.board_size << "x" << cfg.game.board_size << " board...\n";
 
-        MoveResult res = uct.select_move(game);
+        MoveResult res;
+        if (cfg.active_algorithm == "mcts_rave")
+            res = MCTS_RAVE(cfg.mcts, cfg.rave).select_move(game);
+        else if (cfg.active_algorithm == "mcts_uct")
+            res = MCTS_UCT(cfg.mcts).select_move(game);
+        else if (cfg.active_algorithm == "alpha_beta")
+            res = AlphaBeta(cfg.alpha_beta).select_move(game);
+        else
+            throw std::runtime_error("Unknown algorithm: " + cfg.active_algorithm);
         game.step(res.move);
 
         std::cout << "Selected move: " << res.move
