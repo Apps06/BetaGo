@@ -159,6 +159,9 @@ double AlphaBeta::evaluate(const Game &state, int perspective) const
 
 void AlphaBeta::order_moves(const Board &board, int player, std::vector<int> &moves) const
 {
+    if (cfg_.move_ordering == "none")
+        return;
+
     const int size = board.size();
     const int pass = board.pass_move();
 
@@ -197,9 +200,10 @@ void AlphaBeta::order_moves(const Board &board, int player, std::vector<int> &mo
         scored.emplace_back(priority, m);
     }
 
+    const bool reverse = (cfg_.move_ordering == "reverse");
     std::sort(scored.begin(), scored.end(),
-              [](const std::pair<int, int> &a, const std::pair<int, int> &b)
-              { return a.first > b.first; });
+              [reverse](const std::pair<int, int> &a, const std::pair<int, int> &b)
+              { return reverse ? (a.first < b.first) : (a.first > b.first); });
 
     for (size_t i = 0; i < scored.size(); ++i)
     {
