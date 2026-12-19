@@ -347,6 +347,13 @@
     return off;
   }
 
+  function getBoardMetrics(n, size) {
+    const step = n > 1 ? size / (n + 0.35) : size * 0.5;
+    const pad = (size - step * (n - 1)) * 0.5;
+    const radius = step * 0.475;
+    return { step, pad, radius };
+  }
+
   function drawBoard() {
     const dpr = window.devicePixelRatio || 1;
     const displaySize = 560;
@@ -359,9 +366,7 @@
 
     const n = state.boardSize;
     const size = displaySize;
-    const pad = 28;
-    const span = size - pad * 2;
-    const step = n > 1 ? span / (n - 1) : span;
+    const { step, pad, radius } = getBoardMetrics(n, size);
 
     // Draw cached organic wood grain board
     ctx.drawImage(getWoodCanvas(size), 0, 0, size, size);
@@ -393,7 +398,6 @@
     }
 
     // Tactile satin-matte Go stones with realistic contact shadows
-    const radius = Math.min(step * 0.485, 36);
     for (let idx = 0; idx < n * n; idx++) {
       const val = state.board[idx];
       if (!val) continue;
@@ -473,8 +477,7 @@
     const x = (evt.clientX - rect.left) * scale;
     const y = (evt.clientY - rect.top) * scale;
     const n = state.boardSize;
-    const pad = 28;
-    const step = (displaySize - pad * 2) / (n - 1);
+    const { step, pad } = getBoardMetrics(n, displaySize);
     const col = Math.round((x - pad) / step);
     const row = Math.round((y - pad) / step);
     if (col < 0 || col >= n || row < 0 || row >= n) return -1;
