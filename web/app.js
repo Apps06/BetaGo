@@ -20,6 +20,7 @@
     hoverCell: -1,
     busy: false,
     autoPlay: false,
+    simRunning: false,
     autoTimer: null,
     logs: [],
   };
@@ -67,6 +68,7 @@
     simAlgoB: document.getElementById("simAlgoB"),
     simGames: document.getElementById("simGames"),
     simSwap: document.getElementById("simSwap"),
+    simWatch: document.getElementById("simWatch"),
     btnRunSim: document.getElementById("btnRunSim"),
     simResults: document.getElementById("simResults"),
     simBarA: document.getElementById("simBarA"),
@@ -220,9 +222,12 @@
 
   function stopAutoPlay() {
     state.autoPlay = false;
+    state.simRunning = false;
     clearTimeout(state.autoTimer);
     el.btnAutoPlay.classList.remove("running");
     el.btnAutoPlay.textContent = "Auto-Play";
+    el.btnRunSim.textContent = "Run";
+    el.btnRunSim.disabled = false;
   }
 
   async function resetGame() {
@@ -508,15 +513,32 @@
 
   el.btnStepAI.addEventListener("click", stepAI);
 
-  el.btnAutoPlay.addEventListener("click", () => {
+  el.btnAutoPlay.addEventListener("click", async () => {
     if (state.autoPlay) {
       stopAutoPlay();
-    } else {
-      state.autoPlay = true;
-      el.btnAutoPlay.classList.add("running");
-      el.btnAutoPlay.textContent = "Pause";
-      stepAI();
+      return;
     }
+    if (el.blackPlayer.value === "human" && el.whitePlayer.value === "human") {
+      el.blackPlayer.value = "mcts_uct";
+      el.whitePlayer.value = "mcts";
+    } else if (el.blackPlayer.value === "human") {
+      el.blackPlayer.value = el.whitePlayer.value === "mcts_uct" ? "mcts" : "mcts_uct";
+    } else if (el.whitePlayer.value === "human") {
+      el.whitePlayer.value = el.blackPlayer.value === "mcts_uct" ? "mcts" : "mcts_uct";
+    }
+
+    if (state.isTerminal) {
+      state.history = [];
+      state.lastMove = -1;
+      state.logs = [];
+      await refreshBoard();
+    }
+
+    state.autoPlay = true;
+    el.btnAutoPlay.classList.add("running");
+    el.btnAutoPlay.textContent = "Pause";
+    updateUI();
+    stepAI();
   });
 
   el.aiDelay.addEventListener("input", () => {
@@ -563,40 +585,145 @@
     scheduleAIIfNeeded();
   });
 
-  el.btnRunSim.addEventListener("click", async () => {
-    el.btnRunSim.disabled = true;
-    el.btnRunSim.textContent = "Running...";
-    const payload = {
-      ...getConfigPayload("sim"),
-      algo_a: el.simAlgoA.value,
-      algo_b: el.simAlgoB.value,
-      num_games: parseInt(el.simGames.value, 10),
-      swap_colors: el.simSwap.checked,
-    };
-    const data = await apiPost("/api/sim", payload);
-    el.btnRunSim.disabled = false;
-    el.btnRunSim.textContent = "Run Simulation";
+  function renderSimStats(algoA, algoB, gamesDone, aWins, bWins, draws, extraLabel) {
+    el.simResults.classList.remove("hidden");
+    const total = Math.max(1, gamesDone);
+    const pctA = ((aWins / total) * 100).toFixed(1);
+    const pctD = ((draws / total) * 100).toFixed(1);
+    const pctB = ((bWins / total) * 100).toFixed(1);
+    el.simBarA.style.width = `${pctA}%`;
+    el.simBarD.style.width = `${pctD}%`;
+    el.simBarB.style.width = `${pctB}%`;
+    el.simStats.innerHTML = `
+      <span><strong>${ALGO_NAMES[algoA]}:</strong> ${aWins} (${pctA}%)</span>
+      <span><strong>${ALGO_NAMES[algoB]}:</strong> ${bWins} (${pctB}%)</span>
+      <span><strong>Draws:</strong> ${draws}</span>
+      <span>${extraLabel}</span>
+    `;
+  }
 
-    if (data.ok) {
-      el.simResults.classList.remove("hidden");
-      const total = Math.max(1, data.games);
-      const pctA = ((data.algo_a_wins / total) * 100).toFixed(1);
-      const pctD = ((data.draws / total) * 100).toFixed(1);
-      const pctB = ((data.algo_b_wins / total) * 100).toFixed(1);
-      el.simBarA.style.width = `${pctA}%`;
-      el.simBarD.style.width = `${pctD}%`;
-      el.simBarB.style.width = `${pctB}%`;
-      el.simStats.innerHTML = `
-        <span><strong>${ALGO_NAMES[data.algo_a]}:</strong> ${data.algo_a_wins} (${pctA}%)</span>
-        <span><strong>${ALGO_NAMES[data.algo_b]}:</strong> ${data.algo_b_wins} (${pctB}%)</span>
-        <span><strong>Draws:</strong> ${data.draws}</span>
-        <span><strong>Avg Moves:</strong> ${data.avg_moves.toFixed(1)}</span>
-        <span><strong>Total Time:</strong> ${data.total_time_ms.toFixed(0)} ms</span>
-      `;
-    } else {
-      el.simResults.classList.remove("hidden");
-      el.simStats.textContent = data.error || "Simulation failed";
+  el.btnRunSim.addEventListener("click", async () => {
+    if (state.simRunning) {
+      stopAutoPlay();
+      return;
     }
+
+    const algoA = el.simAlgoA.value;
+    const algoB = el.simAlgoB.value;
+    const numGames = parseInt(el.simGames.value, 10);
+    const swapColors = el.simSwap.checked;
+
+    if (!el.simWatch.checked) {
+      el.btnRunSim.disabled = true;
+      el.btnRunSim.textContent = "Running...";
+      const payload = {
+        ...getConfigPayload("sim"),
+        algo_a: algoA,
+        algo_b: algoB,
+        num_games: numGames,
+        swap_colors: swapColors,
+      };
+      const data = await apiPost("/api/sim", payload);
+      el.btnRunSim.disabled = false;
+      el.btnRunSim.textContent = "Run";
+
+      if (data.ok) {
+        renderSimStats(
+          data.algo_a,
+          data.algo_b,
+          data.games,
+          data.algo_a_wins,
+          data.algo_b_wins,
+          data.draws,
+          `<strong>Avg:</strong> ${data.avg_moves.toFixed(1)} moves · ${data.total_time_ms.toFixed(0)}ms`
+        );
+      } else {
+        el.simResults.classList.remove("hidden");
+        el.simStats.textContent = data.error || "Simulation failed";
+      }
+      return;
+    }
+
+    // Live on-board simulation mode
+    stopAutoPlay();
+    state.simRunning = true;
+    el.btnRunSim.textContent = "Stop";
+
+    let aWins = 0;
+    let bWins = 0;
+    let draws = 0;
+    let totalMoves = 0;
+    const simStart = performance.now();
+
+    for (let g = 0; g < numGames && state.simRunning; g++) {
+      const swapped = swapColors && g % 2 === 1;
+      el.blackPlayer.value = swapped ? algoB : algoA;
+      el.whitePlayer.value = swapped ? algoA : algoB;
+
+      state.history = [];
+      state.lastMove = -1;
+      state.logs = [];
+      el.evalBlackBar.style.width = "50%";
+      await refreshBoard();
+
+      renderSimStats(
+        algoA,
+        algoB,
+        Math.max(1, g),
+        aWins,
+        bWins,
+        draws,
+        `<strong>Game:</strong> ${g + 1} / ${numGames}`
+      );
+
+      while (!state.isTerminal && state.simRunning) {
+        const algo = getActiveAlgo();
+        const moverPlayer = state.currentPlayer;
+        state.busy = true;
+        el.gameStatus.textContent = `Sim ${g + 1}/${numGames} (${ALGO_NAMES[algo]})`;
+        const data = await apiPost("/api/web", getConfigPayload(algo));
+        state.busy = false;
+        if (!state.simRunning) break;
+        if (!data.ok) {
+          el.gameStatus.textContent = data.error || "Sim error";
+          stopAutoPlay();
+          return;
+        }
+        state.history.push(data.move);
+        state.lastMove = data.move;
+        applyEngineResponse(data, { player: moverPlayer, algo });
+
+        const delay = parseInt(el.aiDelay.value, 10);
+        if (delay > 0 && !state.isTerminal) {
+          await new Promise((r) => setTimeout(r, delay));
+        }
+      }
+
+      if (!state.simRunning) break;
+
+      totalMoves += state.history.length;
+      if (state.winner === 0) {
+        draws++;
+      } else if ((state.winner === 1 && !swapped) || (state.winner === -1 && swapped)) {
+        aWins++;
+      } else {
+        bWins++;
+      }
+
+      const elapsed = performance.now() - simStart;
+      renderSimStats(
+        algoA,
+        algoB,
+        g + 1,
+        aWins,
+        bWins,
+        draws,
+        `<strong>Done:</strong> ${g + 1}/${numGames} · ${(totalMoves / (g + 1)).toFixed(1)} avg moves · ${(elapsed / 1000).toFixed(1)}s`
+      );
+    }
+
+    state.simRunning = false;
+    el.btnRunSim.textContent = "Run";
   });
 
   const tabBar = document.getElementById("tabBar");
