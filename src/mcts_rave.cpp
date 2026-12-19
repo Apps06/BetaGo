@@ -39,6 +39,7 @@ int MCTS_RAVE::best_child(int node_idx) const
     {
         const RaveNode &child = pool_[c];
         int n = child.visits;
+        double q = (n > 0) ? (child.wins / n) : 0.5;
 
         if (rave_cfg_.enabled && child.amaf_visits > 0)
         {

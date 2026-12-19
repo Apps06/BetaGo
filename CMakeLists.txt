@@ -23,7 +23,12 @@ add_executable(go_engine
     src/mcts_uct.cpp
     src/mcts_rave.cpp
     src/alpha_beta.cpp
+    src/server.cpp
 )
+
+if(WIN32)
+    target_link_libraries(go_engine PRIVATE ws2_32)
+endif()
 
 add_custom_command(TARGET go_engine POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
