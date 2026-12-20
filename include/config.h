@@ -31,6 +31,7 @@ struct AlphaBetaConfig
 {
     int max_depth = 5;
     string evaluation_mode = "territory";
+    string move_ordering = "heuristic"; // "heuristic", "none", or "reverse"
 };
 
 struct Config
